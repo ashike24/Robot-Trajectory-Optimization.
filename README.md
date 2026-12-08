@@ -1,93 +1,42 @@
-# Robot Trajectory Optimization — 2-Link Planar Arm
+﻿# Robot Trajectory Optimization with Deep Learning (2-Link Arm)
 
-A progressive 4-assignment project covering forward kinematics, trajectory generation, numerical optimization, and learning-based trajectory prediction for a 2-link planar robotic arm.
+This project replaces a slow numerical trajectory optimizer with a learned surrogate model. It plans
+minimum-acceleration joint trajectories for a 2-link planar arm with SciPy SLSQP, then trains a PyTorch
+MLP to predict the same trajectories directly from the start and end joint angles.
 
----
-
-## Project Structure
-
-```
-robot-trajectory-optimization/
-│
-├── assignment1/
-│   └── assignment1.md          # Forward Kinematics
-│
-├── assignment2/
-│   └── assignment2.md          # Joint-Space Trajectory Generation
-│
-├── assignment3/
-│   └── assignment3.md          # Trajectory Optimization in Joint Space
-│
-└── assignment4/
-    ├── assignment4.md           # Learning-Based Trajectory Prediction
-    ├── generate_dataset.py      # Dataset generation via optimization
-    ├── train_model.py           # MLP training script
-    └── app.py                   # Streamlit interactive dashboard
-```
-
----
-
-## Project Progression
-
-| Assignment | Topic | Key Concept |
+| Method | Time per trajectory | Error |
 |---|---|---|
-| 1 | Forward Kinematics | Static pose computation |
-| 2 | Trajectory Generation | Linear vs. polynomial interpolation |
-| 3 | Trajectory Optimization | Numerical optimization (min acceleration) |
-| 4 | Learning-Based Prediction | MLP trained on optimized trajectories |
+| SciPy SLSQP (ground truth) | 1.20 s (mean) | - |
+| PyTorch MLP | 0.44 ms | MSE < 0.01 rad² |
 
----
+That is about **2700× faster**. The project won 1st prize at the IIT Kanpur AME Winter Project final
+evaluation by Prof. Abhishek Sarkar.
 
-## Robot Model
+## How it works
 
-A **2-link planar robotic arm** with joint angles `q1`, `q2` and link lengths `l1`, `l2`.
+1. **Optimize** (`Generate_dataset.py`): Each trajectory has 50 waypoints over 2 s. SLSQP minimizes the
+   sum of squared finite-difference accelerations, with the endpoints fixed by equality constraints.
+   The script samples 500 random start and end configurations in [-π, π].
+2. **Learn** (`Train_model.py`): An MLP (4 → 128 → 256 → 256 → 100) maps `[q_start, q_end]` to all
+   50 × 2 joint angles. It uses an 80/20 train/test split, saves `trajectory_net.pth` and plots
+   `training_curve.png`.
+3. **Compare** (`App.py`): A Streamlit dashboard shows the optimized and learned trajectories side by
+   side, in joint space and in Cartesian space.
 
-**Forward Kinematics:**
-```
-x = l1·cos(q1) + l2·cos(q1 + q2)
-y = l1·sin(q1) + l2·sin(q1 + q2)
-```
-
-**Workspace:**
-- Maximum reach: `R_max = l1 + l2`
-- Minimum reach: `R_min = |l1 - l2|`
-
----
-
-## Dependencies
+## Run it
 
 ```bash
-pip install numpy scipy matplotlib torch scikit-learn streamlit
+pip install -r requirements.txt
+python Generate_dataset.py      # writes X.npy, Y.npy (500 samples, about 10 min)
+python Train_model.py           # writes trajectory_net.pth and training_curve.png
+streamlit run App.py            # opens the dashboard
 ```
 
----
+## Background
 
-## How to Run
+`Assignment1.md` to `Assignment4.md` record how the project was built: forward kinematics, joint-space
+trajectory generation, numerical optimization, and then the learning-based predictor.
 
-**Assignment 3 — Trajectory Optimization:**
-```bash
-python assignment3/trajectory_optimization.py
-```
+## Links
 
-**Assignment 4 — Generate Dataset:**
-```bash
-python assignment4/generate_dataset.py
-```
-
-**Assignment 4 — Train Model:**
-```bash
-python assignment4/train_model.py
-```
-
-**Assignment 4 — Launch Dashboard:**
-```bash
-streamlit run assignment4/app.py
-```
-
----
-
-## Key Results
-
-- Optimized trajectories achieve significantly lower acceleration cost than polynomial trajectories
-- The trained MLP approximates optimized trajectories with near-instant inference
-- The interactive dashboard enables real-time comparison of optimized vs. learned trajectories in both joint space and Cartesian space
+- [Presentation](https://prezi.com/view/Pb28tPowAxFLpLFGDpJC/?referral_token=YUKzzDlnB3FN)
